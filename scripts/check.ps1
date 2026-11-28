@@ -1,3 +1,4 @@
+# Purpose: Run local project quality checks.
 $ErrorActionPreference = 'Stop'
 $previousEnvironment = $env:UV_PROJECT_ENVIRONMENT
 Push-Location (Split-Path -Parent $PSScriptRoot)

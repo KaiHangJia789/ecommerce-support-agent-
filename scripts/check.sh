@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
+# Purpose: Run local project quality checks.
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 export UV_PROJECT_ENVIRONMENT="$PWD/.venv"

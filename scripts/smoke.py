@@ -6,6 +6,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from uuid import uuid4
 
 from bootstrap import read_config
 
@@ -43,13 +44,14 @@ def main():
     base = args.base_url or f"http://127.0.0.1:{values.get('HTTP_PORT', '18080')}"
     token = values["DEMO_API_TOKEN"]
     live = request(base, token, "/health/live")
-    assert live["mode"] == "mock", "Expected mock mode"
+    mode = values.get("MODEL_PROVIDER", "mock")
+    assert live["mode"] == mode, "API/config mode mismatch"
     assert request(base, token, "/health/ready")["status"] == "ready"
     ids = request(
         base,
         token,
         "/api/v1/tickets",
-        {"message": "我的物流一直没有更新，请查询", "order_id": "DEMO-1001"},
+        {"message": "我的物流一直没有更新，请查询", "order_id": "DEMO-1001", "client_request_id": str(uuid4())},
     )
     deadline = time.monotonic() + args.timeout
     while time.monotonic() < deadline:
@@ -57,9 +59,10 @@ def main():
         if run["status"] == "failed":
             raise RuntimeError(f"Worker failed: {run['error_code']}")
         if run["status"] == "succeeded":
-            assert run["result"]["mode"] == "mock"
+            assert run["result"]["mode"] == mode
             assert run["result"]["intent"] == "logistics"
-            assert run["attempts"] == 1
+            assert 1 <= run["attempts"] <= 3
+            assert run["result"]["steps"] == ["classify", "lookup_order", "recommend", "reply"]
             assert (
                 request(base, token, f"/api/v1/tickets/{ids['ticket_id']}")["status"] == "resolved"
             )

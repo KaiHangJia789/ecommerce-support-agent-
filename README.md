@@ -1,10 +1,10 @@
 # 电商售后多 Agent 工单系统
 
-面向电商售后的多模态、多 Agent 系统。当前交付 **P0 工程基础**：本地 Docker、工单 API、事务 outbox、Celery Worker、LangGraph 持久化与演示页面。
+面向电商售后的多模态、多 Agent 系统。当前阶段 **P1 文本多 Agent**：支持 DeepSeek 兼容接口、结构化分类、只读订单查询、处理建议、回复、会话追问、模型用量与离线评测。
 
-**现在能体验：**提交合成订单问题，轮询任务状态，查看确定性规则分类与模拟物流回复。已预留退款、退货、破损的分类；这些类型仅提示等待后续处理。
+**现在能体验：**默认 Mock 免费验证完整流程，或在本机配置密钥后调用真实文本模型。同工单可补充订单号、继续追问；页面展示节点、建议、消息历史、Token 与已知单价下的估算费用。
 
-**当前边界：**没有调用真实模型/物流，没有执行退款，没有图片理解、真实用户登录或人工审批恢复。页面中的“待人工处理”仅为状态标识。请只提交合成数据；本版本仅适合本机演示，拒绝 `APP_ENV=production`。
+**当前边界：**订单与物流说明均为合成数据。物流问题可回复；退款、退货和破损进入 `awaiting_agent`，尚未接入真实处置、人工审批、图片理解或客户登录。本版本仅适合本机演示，拒绝 `APP_ENV=production`。
 
 ## 快速启动
 
@@ -72,12 +72,13 @@ docker compose -f compose.yaml -f compose.dev.yaml restart worker
              Celery → LangGraph → PostgreSQL 检查点与结果
 ```
 
-任务采用至少一次投递；30 秒后未完成的 outbox 事件可重发。PostgreSQL 行锁和终态检查防止同次执行重复写结果。P0 的单 Worker 容器包含一个 Beat，暂不支持直接横向复制 Worker。规则节点没有外部副作用；接入真实售后工具前需补充动作幂等与权限。
+任务采用至少一次投递；30 秒后未完成的 outbox 事件可重发。PostgreSQL 行锁和终态检查防止同次执行重复写结果。当前单 Worker 容器包含一个 Beat，暂不支持直接横向复制 Worker。模型节点使用版本化检查点恢复；供应商响应和检查点提交之间崩溃仍可能重复收费，不保证模型请求恰好一次。
 
 ```text
 apps/backend/      FastAPI、业务模型、迁移、LangGraph、任务与测试
 apps/web/          Next.js 演示页面
 scripts/           初始化、检查、smoke、敏感信息扫描
+evals/             冻结合成文本评测案例
 infra/nginx/       同源路由
 docs/              设计、实施计划、依赖基线与运行手册
 .github/workflows/ CI 与手动 ACR 镜像发布
@@ -87,13 +88,61 @@ docs/              设计、实施计划、依赖基线与运行手册
 
 | 接口 | 用途 |
 | --- | --- |
-| `POST /api/v1/tickets` | `{ "message": "查询物流", "order_id": "DEMO-1001" }`，返回工单与执行 ID |
+| `POST /api/v1/tickets` | `{message, order_id, client_request_id}`，可选 UUID 幂等键，返回工单与执行 ID |
 | `GET /api/v1/tickets/{ticket_id}` | 查看工单状态 |
 | `GET /api/v1/runs/{run_id}` | 查看执行状态与结果 |
-| `GET /health/live` | 进程存活与 Mock 标识 |
+| `POST /api/v1/tickets/{ticket_id}/messages` | 补充 `{message, order_id, client_message_id}`，返回同工单新轮次 |
+| `GET /api/v1/tickets/{ticket_id}/messages` | 查看客户与客服消息历史 |
+| `GET /health/live` | 进程存活与配置模式标识 |
 | `GET /health/ready` | API 的数据库/Redis 依赖是否可用；不代表 Worker 就绪 |
 
-P0 的单演示令牌没有客户间权限隔离，禁止据此作为公网客服。每次失败返回可追踪的 request_id，响应和应用日志不回显请求体、令牌或数据库连接串。
+本机单演示令牌没有客户间权限隔离，禁止据此作为公网客服。每次失败返回可追踪的 request_id，响应和应用日志不回显请求体、令牌或数据库连接串。
+
+## P1 流程与 DeepSeek 配置
+
+新运行依次执行 `classify → lookup_order → recommend → reply`，状态结构版本为 2。保留旧 `p0-mock-v1` 队列兼容。模型输出通过 JSON schema 校验，订单须来自输入的完整编号；显式订单冲突时索取确认，动作和工单状态由代码决定。可展示的理由与回复采用核实模板或合成说明；扩写未通过约束时使用核实模板，并标记 `reply_guarded`。
+
+补充消息创建新的 `run_id/thread_id`，固定输入、模型身份与提示词版本，最多 10 轮、累计 16000 字符。最新消息优先表达当前诉求，仅补充详情时沿用历史问题。处理期间补充返回 409；`client_message_id` 为客户端生成的 UUID，相同编号及载荷重试返回同一运行。该功能是会话追问，人工审批中断恢复留待后续阶段。
+
+首条提交可携带 `client_request_id`，页面自动生成并在网络失败重试时复用；数据库唯一约束保证并发同键只创建一条工单。同键不同载荷返回 409，不传键保留旧客户端兼容，但无法保证首条请求重试幂等。P0 问答在读取历史或首次追问时持锁补齐，后续轮次持续保留。
+
+订单冲突由代码独立检查当前正文中的完整编号，区分当前表单确认和历史继承；不依赖模型是否成功抽取。仅提供订单而无问题时索取描述，已签收但客户否认收到时转人工核实。运行连续失败三次后工单转为 `awaiting_agent`，可继续补充消息。
+
+先以 Mock 启动成功，再在**本机根目录 `.env`** 补充以下字段。初始化脚本保留已有文件，旧 P0 配置缺少新字段时可手动追加，其他模板见 `.env.example`：
+
+```dotenv
+MODEL_PROVIDER=openai_compatible
+MODEL_BASE_URL=https://api.deepseek.com
+MODEL_API_KEY=填写自己的密钥
+TEXT_MODEL=填写账号当前可用的模型标识
+MODEL_TIMEOUT_SECONDS=30
+MODEL_MAX_RETRIES=1
+MODEL_MAX_TOKENS=1024
+```
+
+模型名按账号实际可用列表填写，代码不绑定历史别名。页面只填写 `DEMO_API_TOKEN`。修改后运行 `start.cmd`，Compose 会重建配置变化的服务。**真实模式的启动 smoke 会提交一条工单，通常包含 3 次模型请求，可能计费。**认证、超时、限流、非法 JSON、拒答或截断返回安全错误码，不会悄悄改成 Mock。
+
+`.env.example` 是公开模板，模型密钥和模型名称默认留空；真实密钥只填本机 `.env`。`TEXT_MODEL` 填模型 ID，不能填密钥。
+
+单个节点对 429、500/502/503/504、网络超时重试 `MODEL_MAX_RETRIES` 次（0–2）；单个运行失败最多尝试 3 次，已保存节点从检查点复用，整体受 Worker 600/660 秒时间限制。认证错误和非法输出不在节点内部重试。仍需执行节点的运行绑定 provider/base URL/model/prompt version，变更会报 `model_config_changed`，应先处理完队列或恢复原配置；图已完成但业务事务回滚时，可直接复用完成检查点提交结果。
+
+需要费用估算时配置 `MODEL_INPUT_PRICE_PER_MILLION`、`MODEL_OUTPUT_PRICE_PER_MILLION` 与 `MODEL_COST_CURRENCY`。单价按服务商账单填写；缺少单价或用量时费用为 `null`。估算未区分缓存及复杂计费规则，以账单为准。
+
+可选 Langfuse：设置 `LANGFUSE_ENABLED=true`、`LANGFUSE_BASE_URL`、`LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY` 后重新启动。默认关闭，只上传链路、节点、模型、用量与安全状态元数据；不上传客户正文或模型密钥，追踪故障不影响业务。
+
+## 评测
+
+先用 `setup-env.cmd` 创建根 `.venv`，再运行：
+
+```powershell
+.\eval.cmd
+# 明确启用付费模型请求，先用一条案例验证
+.\eval.cmd --real --limit 1
+```
+
+跨平台等价命令：使用已安装项目的解释器，在根目录运行 `python -m support_agent.evaluation`。默认不调用付费服务，真实调用必须显式传 `--real`。
+
+冻结案例在 `evals/p1-cases.jsonl`，涵盖 5 类诉求、信息缺失、未知和冲突订单。被忽略的报告 `runtime/evaluation-{mock|real}.json` 包含分类准确率、Macro-F1、订单匹配、流程正确率、p50/p95、Token、费用完整性和失败案例。整体流程正确要求意图、订单和状态同时匹配，失败也计入分母。Mock 满分只用于流程回归，真实模型效果需真实评测确认。
 
 ## 开发与检查
 
@@ -123,9 +172,9 @@ pnpm --dir apps/web build
 
 数据库迁移和检查点初始化由 `migrate` 一次性服务负责，成功后 API/Worker 才启动。运行 PostgreSQL 集成测试及重启验证的方法见 [本地验证手册](docs/runbooks/local-development.md)。
 
-所有自有 Python 函数在函数体开头用中文 docstring 说明“功能、输入、输出”，前端函数使用对应的 JSDoc；匿名回调在相邻位置标注。生成代码与第三方依赖不修改。后续新增函数沿用此约定。
+所有自有模块开头说明作用；Python 函数在函数体开头用中文 docstring 说明“功能、输入、输出”，前端函数使用对应的 JSDoc；匿名回调在相邻位置标注。生成代码与第三方依赖不修改。后续新增函数沿用此约定。
 
-版本记录见 [依赖基线](docs/dependency-baseline.md)，实测范围见 [P0 验证记录](docs/runbooks/verification-2026-11-17.md) 与 [本地环境/启动入口验证](docs/runbooks/verification-local-environment-2026-11-17.md)。
+版本记录见 [依赖基线](docs/dependency-baseline.md)，本阶段实测范围见 [P1 验证记录](docs/runbooks/verification-p1-2026-11-28.md)。P0 历史记录保留在运行手册目录。
 
 ## GitHub、ACR 与 ECS
 
@@ -154,4 +203,4 @@ python scripts/scan_secrets.py
 
 扫描器从官方 GitHub release 下载固定版本 Gitleaks 并核对校验和，输出强制脱敏。扫描不能代替人工核对；凭据若曾泄漏，需先吊销或轮换。
 
-**许可待项目所有者确定。** 当前未擅自添加开源 LICENSE；正式公开分发前需选择许可证，补齐第三方数据/图片的来源与授权。本仓库现有演示订单为代码生成，无外部业务数据。
+按项目所有者要求保留无 LICENSE 状态。本仓库现有演示订单为代码生成，无外部业务数据。

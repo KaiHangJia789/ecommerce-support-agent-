@@ -1,7 +1,11 @@
+"""作用：连接 Celery、PostgreSQL 检查点与文本工作流，隔离模型及追踪失败。"""
+
 import logging
 
 from langgraph.checkpoint.postgres import PostgresSaver
 
+from support_agent.core.observability import Observer
+from support_agent.providers.text import ModelError
 from support_agent.repositories.database import create_factory
 from support_agent.tasks.app import app, settings
 from support_agent.tasks.execution import dispatch_pending, execute_run, record_failure
@@ -34,13 +38,16 @@ def execute(run_id: str):
     输出：None；业务结果写入数据库，异常只记录类型并计入失败；最后释放连接池。
     """
     factory = create_factory(settings)
+    observer = Observer(settings)
     try:
         with PostgresSaver.from_conn_string(settings.checkpoint_url) as saver:
-            execute_run(run_id, factory, saver)
+            execute_run(run_id, factory, saver, settings=settings, observer=observer)
     except Exception as error:
         logger.error(
             "workflow_failed", extra={"run_id": run_id, "error_type": type(error).__name__}
         )
-        record_failure(run_id, factory)
+        code = str(error) if isinstance(error, ModelError) else "workflow_failed"
+        record_failure(run_id, factory, code, getattr(error, "call_metrics", []))
     finally:
+        observer.flush()
         factory.kw["bind"].dispose()

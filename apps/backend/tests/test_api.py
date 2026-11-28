@@ -1,3 +1,5 @@
+"""作用：验证演示鉴权、工单轮次 API、输入校验和错误脱敏。"""
+
 from uuid import uuid4
 
 import pytest
@@ -152,3 +154,47 @@ def test_health_and_request_id(client):
     assert live.json()["mode"] == "mock"
     assert live.headers["x-request-id"] != "untrusted\tvalue"
     assert client.get("/health/ready").status_code == 503
+
+
+def test_followup_api_and_conversation_history(client, factory):
+    """功能：验证补充消息接口和历史查询。输入：client、factory。输出：None。"""
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from support_agent.tasks.execution import execute_run
+
+    first = client.post("/api/v1/tickets", headers=auth(), json={"message": "查询物流"}).json()
+    path = f"/api/v1/tickets/{first['ticket_id']}/messages"
+    data = {"message": "订单 DEMO-1001", "order_id": "DEMO-1001", "client_message_id": str(uuid4())}
+    assert client.post(path, json=data).status_code == 401
+    assert client.post(path, headers=auth(), json=data).status_code == 409
+    execute_run(first["run_id"], factory, InMemorySaver())
+    second = client.post(path, headers=auth(), json=data)
+    assert second.status_code == 202
+    assert client.post(path, headers=auth(), json=data).json() == second.json()
+    history = client.get(path, headers=auth()).json()["messages"]
+    assert [item["role"] for item in history] == ["customer", "assistant", "customer"]
+
+
+def test_initial_request_key_reuses_original_ids_and_rejects_changed_payload(client, factory):
+    """功能：首条提交丢响应后重试不重复建单收费。输入：client/factory。输出：None。"""
+    data = {"message": "查询物流", "order_id": "DEMO-1001", "client_request_id": str(uuid4())}
+    first = client.post("/api/v1/tickets", headers=auth(), json=data)
+    assert first.status_code == 202
+    assert client.post("/api/v1/tickets", headers=auth(), json=data).json() == first.json()
+    changed = {**data, "order_id": "DEMO-1002"}
+    assert client.post("/api/v1/tickets", headers=auth(), json=changed).status_code == 409
+    with factory() as session:
+        assert session.scalar(select(func.count()).select_from(Run)) == 1
+
+
+def test_p0_conversation_backfill_is_visible_and_idempotent(client, factory):
+    """功能：旧版问答在历史 API 中幂等补齐。输入：client/factory。输出：None。"""
+    with factory.begin() as session:
+        ticket = Ticket(message="旧问题", order_id="DEMO-1001")
+        session.add(ticket)
+        session.flush()
+        session.add(Run(ticket_id=ticket.id, status="succeeded", result={"reply": "旧回复"}))
+        path = f"/api/v1/tickets/{ticket.id}/messages"
+    first = client.get(path, headers=auth()).json()
+    assert [item["content"] for item in first["messages"]] == ["旧问题", "旧回复"]
+    assert client.get(path, headers=auth()).json() == first

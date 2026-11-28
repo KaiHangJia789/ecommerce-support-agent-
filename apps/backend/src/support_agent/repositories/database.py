@@ -1,3 +1,5 @@
+"""作用：创建数据库连接池与事务会话工厂。"""
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 

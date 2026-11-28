@@ -1,3 +1,5 @@
+"""作用：输出脱敏 JSON 日志及允许的关联字段。"""
+
 import json
 import logging
 from datetime import UTC, datetime

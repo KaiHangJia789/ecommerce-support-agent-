@@ -1,3 +1,5 @@
+"""作用：提供隔离的内存数据库测试夹具。"""
+
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker

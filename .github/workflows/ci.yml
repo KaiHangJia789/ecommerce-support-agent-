@@ -43,6 +43,8 @@ jobs:
       - run: uv run --frozen python -m support_agent.initialize
         working-directory: apps/backend
       - run: uv run --project apps/backend pytest apps/backend/tests
+      - name: Offline synthetic evaluation
+        run: uv run --project apps/backend python -m support_agent.evaluation
 
   web:
     runs-on: ubuntu-latest

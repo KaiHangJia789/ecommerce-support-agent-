@@ -1,3 +1,5 @@
+"""作用：验证下载者配置初始化、幂等性及真实模型配置的启动兼容。"""
+
 import importlib.util
 import tempfile
 import unittest
@@ -8,6 +10,49 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_real_provider_allows_inline_comment_without_overwriting_config(self):
+        """功能：允许真实模式值后的行内注释。输入：self。输出：None，校验通过且不改文件。"""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / ".env.example").write_text(
+                (ROOT / ".env.example").read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            self.module.initialize(root)
+            target = root / ".env"
+            text = target.read_text(encoding="utf-8")
+            text = text.replace("MODEL_PROVIDER=mock", "MODEL_PROVIDER=openai_compatible # 使用真实模型")
+            text = text.replace("MODEL_API_KEY=\n", "MODEL_API_KEY=synthetic-provider-key\n")
+            text = text.replace("TEXT_MODEL=\n", "TEXT_MODEL=synthetic-model\n")
+            target.write_text(text, encoding="utf-8")
+            before = target.read_bytes()
+            self.assertFalse(self.module.initialize(root))
+            self.assertEqual(before, target.read_bytes())
+
+    def test_inline_comments_preserve_hash_inside_unquoted_value(self):
+        """功能：只去除空白后开始的行内注释。输入：self。输出：None，保留值中的井号。"""
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / ".env"
+            path.write_text("MODEL_PROVIDER=openai_compatible # comment\nVALUE=part#value # comment\n", encoding="utf-8")
+            values = self.module.read_config(path)
+            self.assertEqual(values["MODEL_PROVIDER"], "openai_compatible")
+            self.assertEqual(values["VALUE"], "part#value")
+
+    def test_real_provider_configuration_is_preserved(self):
+        """功能：防止启动脚本拒绝已配置的真实模式。输入：self。输出：None。"""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / ".env.example").write_text((ROOT / ".env.example").read_text(encoding="utf-8"), encoding="utf-8")
+            self.module.initialize(root)
+            target = root / ".env"
+            text = target.read_text(encoding="utf-8").replace("MODEL_PROVIDER=mock", "MODEL_PROVIDER=openai_compatible")
+            text += "\nMODEL_API_KEY=synthetic-provider-key\nTEXT_MODEL=synthetic-model\n"
+            # Existing templates may already contain empty optional keys.
+            lines = [line for line in text.splitlines() if line not in ("MODEL_API_KEY=", "TEXT_MODEL=")]
+            target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            before = target.read_bytes()
+            self.assertFalse(self.module.initialize(root))
+            self.assertEqual(before, target.read_bytes())
+
     def setUp(self):
         """功能：为每个测试加载独立的标准库配置初始化模块。
 

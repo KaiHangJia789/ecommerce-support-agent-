@@ -1,3 +1,5 @@
+"""作用：执行数据库迁移、检查点建表与合成订单初始化。"""
+
 from pathlib import Path
 
 from alembic import command
