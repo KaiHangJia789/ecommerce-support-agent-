@@ -1,3 +1,5 @@
+"""作用：保留 P0 确定性图与旧检查点兼容。"""
+
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph

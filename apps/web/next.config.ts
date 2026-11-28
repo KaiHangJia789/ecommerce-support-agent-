@@ -1,3 +1,4 @@
+/** 作用：配置 Next.js 独立镜像输出和本机开发访问源。 */
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {

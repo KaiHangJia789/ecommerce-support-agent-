@@ -1,3 +1,5 @@
+"""作用：创建 API 生命周期、统一安全错误、请求日志及服务存活/就绪检查。"""
+
 import logging
 import re
 from contextlib import asynccontextmanager
@@ -42,8 +44,8 @@ def create_app(settings: Settings | None = None, factory=None) -> FastAPI:
             factory.kw["bind"].dispose()
 
     app = FastAPI(
-        title="E-commerce support — P0 Mock",
-        version="0.1.0",
+        title="E-commerce support — P1 text agents",
+        version="0.2.0",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -125,12 +127,12 @@ def create_app(settings: Settings | None = None, factory=None) -> FastAPI:
 
     @app.get("/health/live")
     def live():
-        """功能：报告 API 进程存活与当前 Mock 版本。
+        """功能：报告 API 进程存活、配置的模型模式与版本。
 
         输入：无。
-        输出：dict：status=ok、mode=mock、version；不检查数据库或 Worker。
+        输出：dict：status、mode、version；不检查模型、数据库或 Worker。
         """
-        return {"status": "ok", "mode": "mock", "version": "0.1.0"}
+        return {"status": "ok", "mode": settings.model_provider, "version": "0.2.0"}
 
     def dependencies_ready():
         """功能：检查数据库与 Redis 是否可用。

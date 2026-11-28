@@ -1,3 +1,5 @@
+"""作用：验证基础工作流、任务投递和失败重试。"""
+
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import select
 

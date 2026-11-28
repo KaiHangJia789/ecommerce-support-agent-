@@ -1,4 +1,4 @@
-# Production-shaped images. P0 remains a loopback-only mock; APP_ENV=production is rejected.
+# Purpose: production-shaped images for local P1 verification; APP_ENV=production is rejected.
 # Use APP_ENV=development only for local verification of these image targets.
 services:
   migrate:

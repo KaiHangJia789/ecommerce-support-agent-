@@ -7,11 +7,11 @@ try {
     & ./scripts/setup.ps1
     & ./scripts/dev.ps1
     if (Test-Path ./.venv/Scripts/python.exe) {
-        & ./.venv/Scripts/python.exe scripts/smoke.py
+        & ./.venv/Scripts/python.exe scripts/smoke.py --timeout 660
     } elseif (Get-Command python -ErrorAction SilentlyContinue) {
-        python scripts/smoke.py
+        python scripts/smoke.py --timeout 660
     } else {
-        py -3 scripts/smoke.py
+        py -3 scripts/smoke.py --timeout 660
     }
     if ($LASTEXITCODE -ne 0) { throw 'Services started but the end-to-end check failed. Inspect api/worker logs.' }
     $address = docker compose -f compose.yaml -f compose.dev.yaml port nginx 80

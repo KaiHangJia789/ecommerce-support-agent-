@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def read_config(path: Path) -> dict[str, str]:
-    """功能：读取本机配置并拒绝重复键，不展开环境变量。
+    """功能：读取本机配置，处理无引号值的行内注释，拒绝重复键，不展开环境变量。
 
     输入：path：UTF-8 配置文件路径。
     输出：dict[str, str]：配置键值；重复键抛出 ValueError，读取失败抛出 OSError。
@@ -17,6 +17,9 @@ def read_config(path: Path) -> dict[str, str]:
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
             key, value = line.split("=", 1)
+            # Match unquoted dotenv comments without truncating hashes within a value.
+            if not value.lstrip().startswith(('"', "'")):
+                value = re.split(r"\s+#", value, maxsplit=1)[0].strip()
             if key in result:
                 raise ValueError(f"Duplicate configuration key: {key}")
             result[key] = value
@@ -36,8 +39,14 @@ def validate_config(path: Path) -> None:
         # URL-safe generated values work in dotenv, Compose interpolation and DB URLs.
         if not re.fullmatch(r"[A-Za-z0-9_-]{32,}", values.get(key, "")):
             raise ValueError(f"{key}: requires at least 32 URL-safe characters; file preserved")
-    if values.get("APP_ENV") != "development" or values.get("MODEL_PROVIDER") != "mock":
-        raise ValueError("P0 setup requires APP_ENV=development and MODEL_PROVIDER=mock")
+    if values.get("APP_ENV") != "development":
+        raise ValueError("APP_ENV must be development for local setup; check its value and comments")
+    if values.get("MODEL_PROVIDER") not in ("mock", "openai_compatible"):
+        raise ValueError("MODEL_PROVIDER must be mock or openai_compatible; check its value and comments")
+    if values.get("MODEL_PROVIDER") == "openai_compatible" and not (
+        values.get("MODEL_API_KEY", "").strip() and values.get("TEXT_MODEL", "").strip()
+    ):
+        raise ValueError("Real mode requires MODEL_API_KEY and TEXT_MODEL; file preserved")
     try:
         port = int(values.get("HTTP_PORT", "18080"))
         if not 1024 <= port <= 65535:

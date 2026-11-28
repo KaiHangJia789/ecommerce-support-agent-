@@ -1,3 +1,4 @@
+/** 作用：展示 P1 文本多 Agent 售后工作台与合成数据边界。 */
 import TicketDemo from "../components/ticket-demo";
 
 /**
@@ -8,12 +9,12 @@ import TicketDemo from "../components/ticket-demo";
 export default function Home() {
   return (
     <main>
-      <header className="topbar"><span className="brand">工单 / SUPPORT</span><span className="badge">P0 · MOCK</span></header>
-      <section className="intro"><p className="eyebrow">电商售后 · 工程基础演示</p>
+      <header className="topbar"><span className="brand">工单 / SUPPORT</span><span className="badge">P1 · TEXT AGENTS</span></header>
+      <section className="intro"><p className="eyebrow">电商售后 · 文本多 Agent</p>
         <h1>让每一个售后问题<br />都有迹可循。</h1>
-        <p className="description">提交一条合成工单，观察数据库、任务队列与 LangGraph 的完整处理链路。</p>
+        <p className="description">从意图分类、订单查询到处理建议与回复，查看每轮处理过程，并继续补充信息。</p>
       </section>
-      <aside className="notice">当前使用确定性规则和合成订单，不调用真实模型或物流，不执行退款。图片理解、人工审批与真实模型将在后续阶段接入。</aside>
+      <aside className="notice">支持 Mock 与可配置的 DeepSeek 兼容接口，实际模式显示在处理结果中。仅查询合成订单；退款、退货和破损生成待人工处理建议。图片理解与人工审批将在后续阶段接入。</aside>
       <TicketDemo />
       <footer>FastAPI / PostgreSQL / Redis / Celery / LangGraph · 本地演示专用</footer>
     </main>

@@ -1,6 +1,6 @@
 # 本地开发与验证
 
-所有命令从仓库根目录执行。公开页面只访问回环地址；P0 仅测试合成数据。
+所有命令从仓库根目录执行。公开页面只访问回环地址；P1 仅测试合成订单，真实模型为可选配置。
 
 ## 工具与平台
 
@@ -49,6 +49,7 @@ python scripts/verify_recovery.py
 | 首次构建超时 | 检查 Docker Hub、PyPI、npm 网络；重试构建，不删除数据卷 |
 | 端口占用 | 修改 `.env` 的 HTTP_PORT，重新启动 |
 | 401 | 从本机 `.env` 检查 DEMO_API_TOKEN；不是填写模型密钥 |
+| 启动提示 APP_ENV / MODEL_PROVIDER 不支持 | 本地分别使用 development / mock 或 openai_compatible；注释放独立一行，脚本也支持无引号值后以空白加 # 开始的行内注释 |
 | 长时间 queued | 查看 Worker 健康、日志与 Redis；恢复 Worker 后事件会周期重投 |
 | 503 ready | 检查 PostgreSQL/Redis 健康和迁移服务退出状态 |
 | 修改数据库密码后连接失败 | 数据卷保留原有密码；不能仅更改 `.env` 来更新数据库角色密码 |
@@ -60,15 +61,28 @@ python scripts/verify_recovery.py
 先构建 `production` 目标并使用不同镜像标签：
 
 ```sh
-docker build --target production -t ecommerce-support-backend:p0 apps/backend
-docker build --target production -t ecommerce-support-web:p0 apps/web
+docker build --target production -t ecommerce-support-backend:p1 apps/backend
+docker build --target production -t ecommerce-support-web:p1 apps/web
 ```
 
-从开发布局切换前先 `down`，保留卷；在本机 `.env` 追加 `BACKEND_IMAGE=ecommerce-support-backend:p0`、`WEB_IMAGE=ecommerce-support-web:p0` 后：
+从开发布局切换前先 `down`，保留卷；在本机 `.env` 追加 `BACKEND_IMAGE=ecommerce-support-backend:p1`、`WEB_IMAGE=ecommerce-support-web:p1` 后：
 
 ```sh
 docker compose -f compose.yaml -f compose.prod.yaml up -d --wait --wait-timeout 180
 python scripts/smoke.py
 ```
 
-保持 `APP_ENV=development`，只验证镜像形态。P0 不能用 `APP_ENV=production` 启动。结束后 `down`，移除本机额外镜像变量，再恢复开发布局。
+保持 `APP_ENV=development`，只验证镜像形态。当前不能用 `APP_ENV=production` 启动。结束后 `down`，移除本机额外镜像变量，再恢复开发布局。
+
+## P1 操作与故障
+
+DeepSeek、Langfuse、费用配置及显式付费评测见 README。`eval.cmd` 默认 Mock，报告只写 runtime。真实 PostgreSQL 集成测试另包含并发补充互斥和跨连接恢复模型节点的用例，模型 HTTP 使用合成响应，不调用付费接口。
+
+- `model_auth_failed`：本机核对密钥及账号，不要把密钥贴到页面或日志。
+- `model_timeout` / `model_unavailable` / `model_http_failed`：检查网络、额度和接口地址；默认每节点内部重试一次。
+- `model_invalid_output`：供应商输出不是合法契约、被截断或拒答，运行明确失败，不降级 Mock。
+- `model_config_changed`：未完成队列的模型身份变化，请恢复原 provider/address/model/prompt，处理完后再切换。
+- `checkpoint_version_mismatch`：当前图不支持已有状态结构，请用匹配代码版本恢复，勿直接删检查点。
+- 409：当前工单执行中、关闭、达到轮次/字符上限或幂等载荷冲突；先查询当前运行。首条请求重试保留原 client_request_id，相同追问重试保留原 client_message_id。
+
+`start.cmd` 在真实模式会产生付费 smoke 请求。恢复验证脚本只支持 Mock。数据库升级为 Alembic 0003：0002 新增消息表及运行输入/模型快照/指标字段，0003 添加首条请求唯一键；迁移保留旧执行。P0 问答在读取历史或追问时幂等补齐。

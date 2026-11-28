@@ -1,3 +1,4 @@
+# Purpose: Start the local development containers.
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {

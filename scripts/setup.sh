@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
+# Purpose: Create and validate private local configuration.
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 docker info --format '{{.OSType}}' >/dev/null

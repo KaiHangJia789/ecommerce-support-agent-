@@ -1,0 +1,19 @@
+{"id":"logistics-01","message":"我的快递一直没有更新","input_order_id":"DEMO-1001","intent":"logistics","order_id":"DEMO-1001","ticket_status":"resolved"}
+{"id":"logistics-02","message":"查询订单 DEMO-1002 的物流","input_order_id":null,"intent":"logistics","order_id":"DEMO-1002","ticket_status":"resolved"}
+{"id":"logistics-03","message":"快递在哪","input_order_id":null,"intent":"logistics","order_id":null,"ticket_status":"waiting_customer"}
+{"id":"logistics-04","message":"查询物流","input_order_id":"UNKNOWN","intent":"logistics","order_id":"UNKNOWN","ticket_status":"waiting_customer"}
+{"id":"logistics-05","message":"查询 DEMO-1002 物流","input_order_id":"DEMO-1001","intent":"logistics","order_id":"DEMO-1001","ticket_status":"waiting_customer"}
+{"id":"refund-01","message":"我想申请退款","input_order_id":"DEMO-1001","intent":"refund","order_id":"DEMO-1001","ticket_status":"awaiting_agent"}
+{"id":"refund-02","message":"refund please","input_order_id":"DEMO-1002","intent":"refund","order_id":"DEMO-1002","ticket_status":"awaiting_agent"}
+{"id":"refund-03","message":"退款怎么处理","input_order_id":null,"intent":"refund","order_id":null,"ticket_status":"waiting_customer"}
+{"id":"return-01","message":"我需要退货","input_order_id":"DEMO-1002","intent":"return","order_id":"DEMO-1002","ticket_status":"awaiting_agent"}
+{"id":"return-02","message":"return order please","input_order_id":"DEMO-1001","intent":"return","order_id":"DEMO-1001","ticket_status":"awaiting_agent"}
+{"id":"return-03","message":"退货需要什么","input_order_id":null,"intent":"return","order_id":null,"ticket_status":"waiting_customer"}
+{"id":"damage-01","message":"杯子破损想退款","input_order_id":"DEMO-1002","intent":"damage","order_id":"DEMO-1002","ticket_status":"awaiting_agent"}
+{"id":"damage-02","message":"商品坏了","input_order_id":"DEMO-1001","intent":"damage","order_id":"DEMO-1001","ticket_status":"awaiting_agent"}
+{"id":"damage-03","message":"item damage","input_order_id":null,"intent":"damage","order_id":null,"ticket_status":"waiting_customer"}
+{"id":"other-01","message":"你好","input_order_id":"DEMO-1001","intent":"other","order_id":"DEMO-1001","ticket_status":"waiting_customer"}
+{"id":"other-02","message":"需要修改发票信息","input_order_id":"DEMO-1002","intent":"other","order_id":"DEMO-1002","ticket_status":"awaiting_agent"}
+{"id":"other-03","message":"咨询","input_order_id":null,"intent":"other","order_id":null,"ticket_status":"waiting_customer"}
+{"id":"other-04","message":"DEMO-1002","input_order_id":null,"intent":"other","order_id":"DEMO-1002","ticket_status":"waiting_customer"}
+{"id":"logistics-06","message":"物流显示已签收，但我没收到包裹","input_order_id":"DEMO-1002","intent":"logistics","order_id":"DEMO-1002","ticket_status":"awaiting_agent"}

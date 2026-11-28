@@ -1,6 +1,6 @@
 # 依赖基线
 
-记录日期：2026-11-17。以仓库内锁文件和 Dockerfile 为可执行依据；这里是关键依赖摘要，不代表持续跟踪的最新版。
+记录日期：2026-11-28。以仓库内锁文件和 Dockerfile 为可执行依据；这里是关键依赖摘要，不代表持续跟踪的最新版。
 
 ## 应用依赖
 
@@ -17,6 +17,8 @@
 | LangGraph | 1.2.22 | uv.lock |
 | LangGraph PostgreSQL checkpointer | 3.2.1 | uv.lock |
 | Pydantic Settings | 2.16.3 | uv.lock |
+| httpx | 0.28.1 | uv.lock；OpenAI 兼容 HTTP 适配器 |
+| Langfuse | 5.2.0 | uv.lock；可选元数据追踪 |
 | Uvicorn | 0.54.0 | uv.lock |
 | pytest / Ruff | 9.2.0 / 0.17.5 | uv.lock |
 | Node.js | 24.18.0（容器） | web Dockerfile |
@@ -25,7 +27,7 @@
 | React / React DOM | 19.3.1 | package.json / pnpm-lock.yaml |
 | Gitleaks | 8.30.1 | scripts/scan_secrets.py |
 
-应用依赖分别使用 `uv sync --frozen` 与 `pnpm install --frozen-lockfile`。uv.lock 保存依赖分发文件哈希，pnpm-lock.yaml 保存包完整性信息。P0 不要求模型密钥。
+应用依赖分别使用 `uv sync --frozen` 与 `pnpm install --frozen-lockfile`。uv.lock 保存依赖分发文件哈希，pnpm-lock.yaml 保存包完整性信息。默认 Mock 不要求模型密钥。
 
 ## 容器基线
 
@@ -48,4 +50,4 @@ Dockerfile 和 Compose 同时固定标签与 digest；升级时修改这些文�
 - 升级依赖时先更新锁文件，再验证；不要在 CI 或启动脚本中临时解除版本锁定。
 - GitHub Actions 固定提交 SHA；工作流中的版本注释用于识别维护目标。
 - 当前 ACR 工作流仅构建 `linux/amd64`，与计划中的 ECS 架构保持一致；ARM/macOS 未完成实机验证。
-- Langfuse、模型 SDK、图片处理和 RAG 的依赖留待对应阶段按实际接入需求添加。
+- P1 使用 httpx 适配模型接口及可选 Langfuse；图片处理和 RAG 依赖留待后续阶段添加。

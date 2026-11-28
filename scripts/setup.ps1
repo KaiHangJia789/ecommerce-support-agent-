@@ -1,3 +1,4 @@
+# Purpose: Create and validate private local configuration.
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {

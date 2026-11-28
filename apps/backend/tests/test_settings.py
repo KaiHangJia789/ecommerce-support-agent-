@@ -1,3 +1,5 @@
+"""作用：验证运行配置约束与错误信息中的凭据保护。"""
+
 import pytest
 from pydantic import ValidationError
 

@@ -1,3 +1,5 @@
+"""作用：配置 Alembic 在线与离线迁移上下文。"""
+
 from alembic import context
 from sqlalchemy import create_engine
 
