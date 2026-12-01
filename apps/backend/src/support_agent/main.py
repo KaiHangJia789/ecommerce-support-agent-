@@ -13,6 +13,7 @@ from redis import Redis
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 
+from support_agent.api.after_sales import approval, customer
 from support_agent.api.routes import router
 from support_agent.core.config import Settings, get_settings
 from support_agent.core.logging import configure_logging
@@ -44,8 +45,8 @@ def create_app(settings: Settings | None = None, factory=None) -> FastAPI:
             factory.kw["bind"].dispose()
 
     app = FastAPI(
-        title="E-commerce support — P1 text agents",
-        version="0.2.0",
+        title="E-commerce support — P2 policy and approval",
+        version="0.3.0",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,
@@ -161,4 +162,6 @@ def create_app(settings: Settings | None = None, factory=None) -> FastAPI:
         return {"status": "ready"}
 
     app.include_router(router)
+    app.include_router(customer)
+    app.include_router(approval)
     return app

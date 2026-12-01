@@ -148,6 +148,12 @@ def get_ticket(ticket_id: UUID, request: Request):
             "order_id": ticket.order_id,
             "status": ticket.status,
             "created_at": ticket.created_at,
+            "latest_run_id": session.scalar(
+                select(Run.id)
+                .where(Run.ticket_id == ticket.id)
+                .order_by(Run.created_at.desc())
+                .limit(1)
+            ),
         }
 
 

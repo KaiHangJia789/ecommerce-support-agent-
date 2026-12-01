@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     database_url: SecretStr
     redis_url: SecretStr
     demo_api_token: SecretStr
+    after_sales_enabled: bool = False
+    approver_api_token: SecretStr = SecretStr("")
+    approver_id: str = Field(default="demo-approver", pattern=r"^[a-zA-Z0-9_-]{3,64}$")
+    rag_mode: Literal["lexical", "hybrid"] = "lexical"
+    rag_model: str = "BAAI/bge-small-zh-v1.5"
+    rag_cache_dir: str = "runtime/models"
 
     @field_validator("model_base_url", "langfuse_base_url")
     @classmethod
@@ -60,6 +66,12 @@ class Settings(BaseSettings):
             and self.langfuse_secret_key.get_secret_value().strip()
         ):
             raise ValueError("Langfuse requires public and secret keys")
+        if self.after_sales_enabled:
+            token = self.approver_api_token.get_secret_value()
+            if len(token) < 32 or token == self.demo_api_token.get_secret_value():
+                raise ValueError(
+                    "P2 requires a separate APPROVER_API_TOKEN of at least 32 characters"
+                )
         return self
 
     @field_validator("demo_api_token")

@@ -10,6 +10,27 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_upgrade_adds_only_missing_p2_fields(self):
+        """功能：升级旧配置不改已有值。输入：临时目录。输出：独立审批凭据与幂等升级。"""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            template = (ROOT / ".env.example").read_text(encoding="utf-8")
+            (root / ".env.example").write_text(template, encoding="utf-8")
+            self.module.initialize(root)
+            values = self.module.read_config(root / ".env")
+            old = "\n".join(line for line in (root / ".env").read_text().splitlines()
+                            if not line.startswith(("AFTER_SALES_", "APPROVER_", "RAG_"))) + "\n"
+            (root / ".env").write_text(old, encoding="utf-8")
+            self.module.initialize(root)
+            upgraded = self.module.read_config(root / ".env")
+            for key in ("DEMO_API_TOKEN", "POSTGRES_PASSWORD", "HTTP_PORT", "COMPOSE_PROJECT_NAME"):
+                self.assertEqual(values[key], upgraded[key])
+            self.assertGreaterEqual(len(upgraded["APPROVER_API_TOKEN"]), 32)
+            self.assertNotEqual(upgraded["DEMO_API_TOKEN"], upgraded["APPROVER_API_TOKEN"])
+            before = (root / ".env").read_bytes()
+            self.module.initialize(root)
+            self.assertEqual(before, (root / ".env").read_bytes())
+
     def test_real_provider_allows_inline_comment_without_overwriting_config(self):
         """功能：允许真实模式值后的行内注释。输入：self。输出：None，校验通过且不改文件。"""
         with tempfile.TemporaryDirectory() as temp:

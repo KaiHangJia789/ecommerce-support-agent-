@@ -70,10 +70,19 @@ def execute_run(
     输入：run_id、会话工厂、检查点及可选 settings/client/observer 依赖。
     输出：None；缺失/终态执行直接返回；成功更新结果、工单和 outbox，异常回滚后上抛。
     """
+    with factory() as routing_session:
+        routing_run = routing_session.get(Run, run_id)
+        is_after_sales = routing_run and routing_run.graph_version == "p2-after-sales-v1"
+    if is_after_sales:
+        from support_agent.after_sales.orchestration import execute_after_sales_run
+
+        return execute_after_sales_run(
+            run_id, factory, checkpointer, settings, client=client, observer=observer
+        )
     # Hold the PostgreSQL row lock throughout the graph: retries cannot run concurrently.
     with factory.begin() as session:
         run = session.scalar(select(Run).where(Run.id == run_id).with_for_update())
-        if run is None or run.status in ("succeeded", "failed"):
+        if run is None or run.status in ("succeeded", "failed", "superseded", "waiting_approval"):
             return
         if run.graph_version not in ("p0-mock-v1", GRAPH_VERSION):
             raise ValueError("unsupported graph version")
@@ -169,9 +178,16 @@ def record_failure(run_id: str, factory, error_code="workflow_failed", metrics=N
     输入：run_id、会话工厂、安全错误码和可选失败调用指标。
     输出：None；更新尝试数/安全错误码；缺失或已经终态的执行不修改。
     """
+    with factory() as session:
+        run = session.get(Run, run_id)
+        is_after_sales = run and run.graph_version == "p2-after-sales-v1"
+    if is_after_sales:
+        from support_agent.after_sales.orchestration import record_after_sales_failure
+
+        return record_after_sales_failure(run_id, factory, error_code, metrics)
     with factory.begin() as session:
         run = session.scalar(select(Run).where(Run.id == run_id).with_for_update())
-        if run is None or run.status in ("succeeded", "failed"):
+        if run is None or run.status in ("succeeded", "failed", "superseded", "waiting_approval"):
             return
         run.attempts += 1
         run.error_code = error_code

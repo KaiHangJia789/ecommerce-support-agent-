@@ -22,6 +22,12 @@ x-backend: &backend
     DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-support}:${POSTGRES_PASSWORD:?Run setup first}@postgres:5432/${POSTGRES_DB:-support}
     REDIS_URL: redis://redis:6379/0
     DEMO_API_TOKEN: ${DEMO_API_TOKEN:?Run setup first}
+    AFTER_SALES_ENABLED: ${AFTER_SALES_ENABLED:-false}
+    APPROVER_API_TOKEN: ${APPROVER_API_TOKEN:-}
+    APPROVER_ID: ${APPROVER_ID:-demo-approver}
+    RAG_MODE: ${RAG_MODE:-lexical}
+    RAG_MODEL: ${RAG_MODEL:-BAAI/bge-small-zh-v1.5}
+    RAG_CACHE_DIR: /runtime/models
   networks: [internal]
   init: true
   restart: unless-stopped
@@ -60,12 +66,14 @@ services:
     restart: 'no'
     depends_on:
       postgres: {condition: service_healthy}
+    volumes: [rag-cache:/runtime/models, ./runtime:/policy-import:ro]
 
   api:
     <<: *backend
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
+    volumes: [rag-cache:/runtime/models]
     healthcheck:
       test: [CMD, python, -c, 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health/ready", timeout=3)']
       interval: 5s
@@ -79,6 +87,7 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
+    volumes: [rag-cache:/runtime/models]
     healthcheck:
       test: [CMD, celery, -A, support_agent.worker:app, inspect, ping, --timeout=3]
       interval: 20s
@@ -120,3 +129,5 @@ networks:
 volumes:
   postgres-data:
   redis-data:
+    name: ${REDIS_DATA_VOLUME:-${COMPOSE_PROJECT_NAME}_redis-data}
+  rag-cache:

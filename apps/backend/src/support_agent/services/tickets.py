@@ -45,7 +45,9 @@ def create_round(
         raise ConversationConflict("conversation_limit")
     run = Run(
         ticket_id=ticket.id,
-        graph_version=GRAPH_VERSION,
+        graph_version="p2-after-sales-v1"
+        if settings and settings.after_sales_enabled
+        else GRAPH_VERSION,
         input_data={
             "message": combined,
             "latest_message": message,
@@ -147,6 +149,10 @@ def backfill_legacy_messages(session, ticket):
 
 def add_message(session, ticket_id, message, order_id, client_message_id, settings=None):
     """功能：串行补充消息并创建新运行。输入：会话、工单、消息、订单、幂等键、配置。输出：ID。"""
+    if settings and settings.after_sales_enabled:
+        from support_agent.knowledge.retrieval import active_policy
+
+        active_policy(session, lock=True)
     ticket = session.scalar(
         select(Ticket).where(Ticket.id == ticket_id).with_for_update(nowait=True)
     )
@@ -168,6 +174,10 @@ def add_message(session, ticket_id, message, order_id, client_message_id, settin
     if active or ticket.status == "closed":
         raise ConversationConflict("ticket_busy_or_closed")
     backfill_legacy_messages(session, ticket)
+    if settings and settings.after_sales_enabled:
+        from support_agent.after_sales.proposals import supersede_pending
+
+        supersede_pending(session, ticket)
     return create_round(
         session,
         ticket,

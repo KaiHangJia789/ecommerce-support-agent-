@@ -38,9 +38,10 @@ def main():
     """
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url")
+    parser.add_argument("--config", type=Path, default=Path(__file__).resolve().parents[1] / ".env")
     parser.add_argument("--timeout", type=int, default=90)
     args = parser.parse_args()
-    values = read_config(Path(__file__).resolve().parents[1] / ".env")
+    values = read_config(args.config)
     base = args.base_url or f"http://127.0.0.1:{values.get('HTTP_PORT', '18080')}"
     token = values["DEMO_API_TOKEN"]
     live = request(base, token, "/health/live")
@@ -62,7 +63,10 @@ def main():
             assert run["result"]["mode"] == mode
             assert run["result"]["intent"] == "logistics"
             assert 1 <= run["attempts"] <= 3
-            assert run["result"]["steps"] == ["classify", "lookup_order", "recommend", "reply"]
+            expected_steps = ["classify", "lookup_order", "recommend", "reply"]
+            if run["graph_version"] == "p2-after-sales-v1":
+                expected_steps.append("policy_rules")
+            assert run["result"]["steps"] == expected_steps
             assert (
                 request(base, token, f"/api/v1/tickets/{ids['ticket_id']}")["status"] == "resolved"
             )

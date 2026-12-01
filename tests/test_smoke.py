@@ -18,17 +18,21 @@ class SmokeTests(unittest.TestCase):
             spec.loader.exec_module(module)
         finally:
             sys.path.pop(0)
-        responses = [
-            {"mode": "mock"}, {"status": "ready"}, {"ticket_id": "ticket", "run_id": "run"},
-            {"status": "succeeded", "attempts": 2, "result": {
-                "mode": "mock", "intent": "logistics",
-                "steps": ["classify", "lookup_order", "recommend", "reply"],
-            }}, {"status": "resolved"},
-        ]
-        with patch.object(sys, "argv", ["smoke"]), patch.object(
-            module, "read_config", return_value={"DEMO_API_TOKEN": "synthetic"}
-        ), patch.object(module, "request", side_effect=responses):
-            module.main()
+        for graph_version in ("p1-text-v1", "p2-after-sales-v1"):
+            with self.subTest(graph_version=graph_version):
+                steps = ["classify", "lookup_order", "recommend", "reply"]
+                if graph_version == "p2-after-sales-v1":
+                    steps.append("policy_rules")
+                responses = [
+                    {"mode": "mock"}, {"status": "ready"}, {"ticket_id": "ticket", "run_id": "run"},
+                    {"status": "succeeded", "attempts": 2, "graph_version": graph_version, "result": {
+                        "mode": "mock", "intent": "logistics", "steps": steps,
+                    }}, {"status": "resolved"},
+                ]
+                with patch.object(sys, "argv", ["smoke"]), patch.object(
+                    module, "read_config", return_value={"DEMO_API_TOKEN": "synthetic"}
+                ), patch.object(module, "request", side_effect=responses):
+                    module.main()
 
 
 if __name__ == "__main__":

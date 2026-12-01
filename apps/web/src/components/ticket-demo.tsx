@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { names, type Message, type Run, type Submission } from "./ticket-types";
 import RunDetails from "./run-details";
+import AfterSalesPanel from "./after-sales-panel";
 
 /** 功能：显示售后工作台。输入：无，读取用户表单。输出：React 节点及同源 API 请求。 */
 export default function TicketDemo() {
@@ -18,9 +19,11 @@ export default function TicketDemo() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pollKey, setPollKey] = useState(0);
+  const [reopenId, setReopenId] = useState("");
   const pending = useRef<{ fingerprint: string; id: string } | null>(null);
   const pendingInitial = useRef<{ fingerprint: string; id: string } | null>(null);
-  const active = Boolean(submission && (!run || !["succeeded", "failed"].includes(run.status)));
+  const settled = ["succeeded", "failed", "waiting_approval", "superseded"];
+  const active = Boolean(submission && (!run || !settled.includes(run.status)));
 
   // 功能：轮询当前执行并读取消息。输入：submission/pollKey。输出：取消旧请求的清理函数。
   useEffect(() => {
@@ -39,7 +42,7 @@ export default function TicketDemo() {
         const result: Run = await response.json();
         if (controller.signal.aborted) return;
         setRun(result);
-        if (["succeeded", "failed"].includes(result.status)) {
+        if (["succeeded", "failed", "waiting_approval", "superseded"].includes(result.status)) {
           const history = await fetch(`/api/v1/tickets/${submission.ticket_id}/messages`, {
             headers: { Authorization: `Bearer ${submission.token}` }, signal: controller.signal, cache: "no-store",
           });
@@ -106,6 +109,21 @@ export default function TicketDemo() {
     setPollKey(value => value + 1);
   }
 
+  /** 功能：刷新后按工单编号恢复服务端状态。输入：表单与内存令牌。输出：加载最新运行。 */
+  async function reopen(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/v1/tickets/${reopenId}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      if (!response.ok) throw new Error("工单读取失败，请检查编号和演示令牌。");
+      const data = await response.json();
+      setRun(null); setSubmission({ ticket_id: data.ticket_id, run_id: data.latest_run_id, token });
+    } catch (err) { setError(err instanceof Error ? err.message : "读取失败"); }
+    finally { setBusy(false); }
+  }
+
+  /** 功能：修订后切换新运行。输入：服务端运行编号。输出：继续轮询。 */
+  function revised(ids: Submission) { if (submission) { setRun(null); setSubmission({ ...ids, token: submission.token }); } }
+
   return (
     <div className="workspace">
       <section className="card"><div className="section-title"><span className="step">01</span><h2>提交售后问题</h2></div>
@@ -117,12 +135,16 @@ export default function TicketDemo() {
           <label htmlFor="order">合成订单号</label>
           {/* 功能：更新订单。输入：变更事件。输出：void。 */}
           <input id="order" value={order} onChange={e => setOrder(e.target.value)} maxLength={64} pattern="[A-Za-z0-9_\-]*" />
-          <p className="hint">DEMO-1001：运输延迟 / DEMO-1002：已签收。也可留空验证补充信息流程。</p>
+          <p className="hint">DEMO-1001：运输延迟 / DEMO-1002：可模拟退货 / DEMO-2001：未发货可模拟退款 / DEMO-2002：限制退货。也可留空验证补充信息流程。</p>
           <label htmlFor="message">问题描述</label>
           {/* 功能：更新问题。输入：变更事件。输出：void。 */}
           <textarea id="message" value={message} onChange={e => setMessage(e.target.value)} required maxLength={4000} rows={4} />
           <button disabled={busy || active || !message.trim() || token.length < 32} type="submit">{busy ? "正在提交…" : "新建工单 →"}</button>
         </form>
+        <details className="followup"><summary>刷新后重新打开已有工单</summary><form onSubmit={reopen}>
+          <label htmlFor="reopen-ticket">工单编号</label><input id="reopen-ticket" value={reopenId} onChange={event => setReopenId(event.target.value)} required pattern="[0-9a-fA-F-]{36}" />
+          <button type="submit" className="secondary" disabled={busy || token.length < 32}>读取工单最新状态</button>
+        </form></details>
         {submission ? <form className="followup" onSubmit={sendFollowup}>
           <h3>继续当前工单</h3><p className="hint">补充信息会生成新一轮执行，保留历史消息。最多 10 轮。</p>
           <label htmlFor="follow-order">补充 / 更正订单号（可选）</label>
@@ -138,7 +160,8 @@ export default function TicketDemo() {
         {submission ? <>
           <p className="status"><span className="dot" />{run ? names[run.status] || run.status : "正在读取任务状态"}</p>
           <dl><dt>工单编号</dt><dd>{submission.ticket_id}</dd><dt>本轮执行编号</dt><dd>{submission.run_id}</dd></dl>
-          {run ? <RunDetails run={run} /> : <p className="hint">任务已保存，等待 Worker 处理。</p>}
+          {run ? <RunDetails run={run} token={submission.token} /> : <p className="hint">任务已保存，等待 Worker 处理。</p>}
+          {run?.graph_version === "p2-after-sales-v1" ? <AfterSalesPanel ticketId={submission.ticket_id} token={submission.token} signal={`${run.status}-${pollKey}-${run.run_id}`} onRevision={revised} /> : null}
           <button className="secondary" type="button" onClick={refresh}>重新查询当前任务</button>
           {messages.length ? <section className="conversation"><h3>消息记录</h3>
             {/* 功能：展示历史消息。输入：单条消息。输出：消息节点。 */}

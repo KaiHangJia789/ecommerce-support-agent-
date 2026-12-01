@@ -23,7 +23,7 @@ class Observer:
                     secret_key=settings.langfuse_secret_key.get_secret_value(),
                     base_url=settings.langfuse_base_url,
                     environment=settings.app_env,
-                    release="p1-text-v1",
+                    release="p2-after-sales-v1" if settings.after_sales_enabled else "p1-text-v1",
                     timeout=3,
                 )
             except Exception:

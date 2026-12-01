@@ -1,8 +1,9 @@
 /** 作用：展示执行节点、约束后的建议、知识引用和模型请求用量，明确未知费用。 */
 import { names, type Run } from "./ticket-types";
+import PolicyEvidence from "./policy-evidence";
 
 /** 功能：渲染本轮结果。输入：API 执行记录 run。输出：React 节点。 */
-export default function RunDetails({ run }: { run: Run }) {
+export default function RunDetails({ run, token }: { run: Run; token?: string }) {
   const result = run.result;
   const calls = run.metrics || [];
   const mock = result?.mode === "mock";
@@ -24,9 +25,9 @@ export default function RunDetails({ run }: { run: Run }) {
       <p className="hint">工单状态：{names[result.ticket_status] || result.ticket_status}</p>
       {result.action ? <p className="hint">建议动作：{names[result.action] || result.action}<br />{result.reason}</p> : null}
       {result.reply_guarded ? <p className="hint">模型草稿未通过事实约束，已使用核实事实生成回复。</p> : null}
-      {result.citations?.length ? <details><summary>查看引用的合成物流说明</summary>
+      {result.citations?.length ? <details><summary>查看引用的政策 / 合成说明及版本</summary>
         {/* 功能：展示引用及版本。输入：知识条目。输出：引用节点。 */}
-        {result.citations.map(note => <p className="hint" key={`${note.source}-${note.section}`}>{note.text}<br />{note.source} / {note.version} / {note.section}</p>)}
+        {result.citations.map(note => note.policy_hash && note.chunk_id && token ? <PolicyEvidence key={note.chunk_id} evidence={{ ...note, policy_hash: note.policy_hash, chunk_id: note.chunk_id, title: note.title || note.source }} token={token} /> : <p className="hint" key={`${note.source}-${note.section}`}>{note.text}<br />{note.source} / {note.version} / {note.section}</p>)}
       </details> : null}
     </> : null}
     {run.status === "failed" ? <p className="error" role="alert">后台执行失败：{run.error_code}。请检查本机模型配置或 Worker 日志。</p> : null}

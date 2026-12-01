@@ -1,10 +1,10 @@
-/** 作用：配置简体中文根布局与 P1 工作台页面元数据。 */
+/** 作用：配置简体中文根布局与 P2 政策审批工作台元数据。 */
 import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "售后工作台 · P1 文本多 Agent",
-  description: "电商售后文本多 Agent，支持可配置模型、合成订单查询与持续追问。",
+  title: "售后工作台 · P2 政策与审批",
+  description: "电商售后多 Agent，政策可追溯、方案可审批、模拟操作可恢复。",
 };
 
 /**

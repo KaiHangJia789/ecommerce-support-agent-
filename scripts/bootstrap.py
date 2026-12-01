@@ -47,6 +47,16 @@ def validate_config(path: Path) -> None:
         values.get("MODEL_API_KEY", "").strip() and values.get("TEXT_MODEL", "").strip()
     ):
         raise ValueError("Real mode requires MODEL_API_KEY and TEXT_MODEL; file preserved")
+    if values.get("AFTER_SALES_ENABLED", "false").lower() not in ("true", "false"):
+        raise ValueError("AFTER_SALES_ENABLED must be true or false")
+    if values.get("AFTER_SALES_ENABLED", "false").lower() == "true":
+        token = values.get("APPROVER_API_TOKEN", "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,}", token):
+            raise ValueError("APPROVER_API_TOKEN requires at least 32 URL-safe characters")
+        if token == values.get("DEMO_API_TOKEN"):
+            raise ValueError("APPROVER_API_TOKEN must differ from DEMO_API_TOKEN")
+    if values.get("RAG_MODE", "lexical") not in ("lexical", "hybrid"):
+        raise ValueError("RAG_MODE must be lexical or hybrid")
     try:
         port = int(values.get("HTTP_PORT", "18080"))
         if not 1024 <= port <= 65535:
@@ -64,13 +74,26 @@ def initialize(root: Path) -> bool:
     target = root / ".env"
     if target.exists():
         validate_config(target)
+        existing = read_config(target)
+        defaults = read_config(root / ".env.example")
+        additions = []
+        for key in ("AFTER_SALES_ENABLED", "APPROVER_API_TOKEN", "APPROVER_ID", "RAG_MODE",
+                    "RAG_MODEL", "RAG_CACHE_DIR"):
+            if key not in existing:
+                value = secrets.token_urlsafe(36) if key == "APPROVER_API_TOKEN" else defaults[key]
+                additions.append(f"{key}={value}")
+        if additions:
+            with target.open("a", encoding="utf-8", newline="\n") as output:
+                output.write("\n# Added P2 local configuration; existing values preserved.\n")
+                output.write("\n".join(additions) + "\n")
+            validate_config(target)
         return False
     template = (root / ".env.example").read_text(encoding="utf-8")
     template = template.replace(
         "COMPOSE_PROJECT_NAME=\n",
         f"COMPOSE_PROJECT_NAME=support-{secrets.token_hex(6)}\n",
     )
-    for name in ("POSTGRES_PASSWORD", "DEMO_API_TOKEN"):
+    for name in ("POSTGRES_PASSWORD", "DEMO_API_TOKEN", "APPROVER_API_TOKEN"):
         template = template.replace(f"{name}=\n", f"{name}={secrets.token_urlsafe(36)}\n")
     # Exclusive creation protects an existing configuration, even on concurrent setup.
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

@@ -3,7 +3,18 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -31,8 +42,25 @@ class Base(DeclarativeBase):
 
 class Order(Base):
     __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint("paid_minor IS NULL OR paid_minor >= 0", name="ck_order_paid"),
+        CheckConstraint(
+            "refunded_minor >= 0 AND (paid_minor IS NULL OR refunded_minor <= paid_minor)",
+            name="ck_order_refunded",
+        ),
+    )
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     shipment_status: Mapped[str] = mapped_column(String(32))
+    paid_minor: Mapped[int | None] = mapped_column(Integer)
+    currency: Mapped[str | None] = mapped_column(String(3))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    category: Mapped[str | None] = mapped_column(String(32))
+    returnable: Mapped[bool | None] = mapped_column(Boolean)
+    item_condition: Mapped[str | None] = mapped_column(String(32))
+    refunded_minor: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    return_status: Mapped[str] = mapped_column(String(24), default="none", server_default="none")
+    fact_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
 
 class Ticket(Base):

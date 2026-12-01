@@ -4,22 +4,23 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 UV_NO_PROGRESS=1 UV_HTTP_TIMEOU
 WORKDIR /app
 COPY --from=ghcr.io/astral-sh/uv:0.12.23@sha256:61d393e44e249f2e4b526b6c7ddcecce245946826e608e11c93ad4f5bba55b21 /uv /uvx /bin/
 RUN useradd --uid 10001 --create-home app
+RUN mkdir -p /runtime/models && chown -R app:app /runtime
 COPY pyproject.toml uv.lock ./
 
 FROM base AS builder
-RUN uv sync --frozen --no-install-project
+RUN --mount=type=cache,id=ecommerce-support-uv,target=/root/.cache/uv uv sync --frozen --no-install-project
 COPY src ./src
 COPY tests ./tests
 COPY migrations ./migrations
 COPY alembic.ini ./
-RUN uv sync --frozen
+RUN --mount=type=cache,id=ecommerce-support-uv,target=/root/.cache/uv uv sync --frozen
 
 FROM builder AS development
 USER app
 CMD ["uvicorn", "support_agent.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
 
 FROM builder AS production-dependencies
-RUN uv sync --frozen --no-dev --no-editable --offline
+RUN --mount=type=cache,id=ecommerce-support-uv,target=/root/.cache/uv uv sync --frozen --no-dev --no-editable --offline
 
 FROM base AS production
 COPY --from=production-dependencies /app/.venv /app/.venv

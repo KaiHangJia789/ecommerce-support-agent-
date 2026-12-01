@@ -1,0 +1,11 @@
+{
+  "policy_id": "demo-after-sales",
+  "version": "demo-2026-11-v1",
+  "title": "合成电商售后政策",
+  "valid_from": "2026-01-01T00:00:00Z",
+  "sections": [
+    {"section_id": "refund", "title": "未发货模拟退款", "action": "simulate_refund", "keywords": ["退款", "退钱", "退费", "未发货", "没发货", "取消订单", "部分退款", "refund"], "window_days": 14, "max_amount_minor": 50000},
+    {"section_id": "return", "title": "签收后模拟退货", "action": "simulate_return", "keywords": ["退货", "寄回", "不想要", "七天", "签收", "未使用", "return"], "window_days": 7},
+    {"section_id": "manual", "title": "异常与人工核实", "action": "information", "keywords": ["破损", "损坏", "没收到", "争议", "人工", "物流", "赔偿", "延迟"]}
+  ]
+}

@@ -1,6 +1,6 @@
 # 依赖基线
 
-记录日期：2026-11-28。以仓库内锁文件和 Dockerfile 为可执行依据；这里是关键依赖摘要，不代表持续跟踪的最新版。
+记录日期：2026-11-30。以仓库内锁文件和 Dockerfile 为可执行依据；这里是关键依赖摘要，不代表持续跟踪的最新版。
 
 ## 应用依赖
 
@@ -19,6 +19,8 @@
 | Pydantic Settings | 2.16.3 | uv.lock |
 | httpx | 0.28.1 | uv.lock；OpenAI 兼容 HTTP 适配器 |
 | Langfuse | 5.2.0 | uv.lock；可选元数据追踪 |
+| FastEmbed | 0.9.1 | uv.lock；本地 CPU 语义向量 |
+| pgvector Python | 0.5.1 | uv.lock；PostgreSQL 向量类型及距离运算 |
 | Uvicorn | 0.54.0 | uv.lock |
 | pytest / Ruff | 9.2.0 / 0.17.5 | uv.lock |
 | Node.js | 24.18.0（容器） | web Dockerfile |
@@ -50,4 +52,4 @@ Dockerfile 和 Compose 同时固定标签与 digest；升级时修改这些文�
 - 升级依赖时先更新锁文件，再验证；不要在 CI 或启动脚本中临时解除版本锁定。
 - GitHub Actions 固定提交 SHA；工作流中的版本注释用于识别维护目标。
 - 当前 ACR 工作流仅构建 `linux/amd64`，与计划中的 ECS 架构保持一致；ARM/macOS 未完成实机验证。
-- P1 使用 httpx 适配模型接口及可选 Langfuse；图片处理和 RAG 依赖留待后续阶段添加。
+- P2 增加 FastEmbed 和 pgvector；模型制品缓存于本机或 Docker 卷，不随 Git 分发。图片处理留待后续阶段。

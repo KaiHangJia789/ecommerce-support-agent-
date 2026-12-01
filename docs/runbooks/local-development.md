@@ -86,3 +86,15 @@ DeepSeek、Langfuse、费用配置及显式付费评测见 README。`eval.cmd` �
 - 409：当前工单执行中、关闭、达到轮次/字符上限或幂等载荷冲突；先查询当前运行。首条请求重试保留原 client_request_id，相同追问重试保留原 client_message_id。
 
 `start.cmd` 在真实模式会产生付费 smoke 请求。恢复验证脚本只支持 Mock。数据库升级为 Alembic 0003：0002 新增消息表及运行输入/模型快照/指标字段，0003 添加首条请求唯一键；迁移保留旧执行。P0 问答在读取历史或追问时幂等补齐。
+
+## Redis AOF 损坏
+
+若日志出现 `Bad file format reading the append only file`，Redis 没有完成数据加载，依赖其健康状态的服务会停止启动。不要运行 `down -v`，也不要直接删除持久化文件。
+
+先停止 Redis 和队列写入方，对 Redis 卷做完整备份并校验归档。把备份恢复到独立卷，在副本上执行与服务相同版本的 `redis-check-aof /data/appendonlydir/appendonly.aof.manifest`。检查器需要以可写方式打开文件，即使没有传入 `--fix`，因此检查也应在副本进行。
+
+`--fix` 会丢弃损坏位置之后的内容；先核对报告的 `size`、`ok_up_to` 和 `diff`，保留修复前归档。修复副本后再次检查 manifest，启动隔离 Redis，确认 `PING` 和重启加载均成功。
+
+将本机 `.env` 的 `REDIS_DATA_VOLUME` 设置为修复后的卷名，再运行 `start.cmd`。该设置只切换 Redis；PostgreSQL 卷不变。留空时仍使用原来的 `<COMPOSE_PROJECT_NAME>_redis-data`。原损坏卷及备份应保留至业务核对完成，不要直接切回尚未修复的原卷。不得在 Redis 运行时替换持久化文件。
+
+备份、检查日志和本机恢复记录放在被 Git 忽略的 `runtime/` 下。PostgreSQL outbox 会重新投递未完成事件，但这不能证明损坏尾部的所有 Redis 记录都已恢复，需要结合业务记录核对。正常停止请使用 `docker compose -f compose.yaml -f compose.dev.yaml stop`，等待停止完成后再关闭 Docker Desktop。

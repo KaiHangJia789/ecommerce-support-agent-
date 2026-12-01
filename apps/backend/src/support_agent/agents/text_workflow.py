@@ -50,7 +50,7 @@ def safe_reply(state: dict) -> str:
     )
 
 
-def build_text_graph(checkpointer, *, client=None, lookup=None, observer=None):
+def build_text_graph(checkpointer, *, client=None, lookup=None, observer=None, policy_lookup=None):
     """功能：组装可恢复文本多 Agent 图。输入：检查点、模型、只读查询及观测。输出：编译图。"""
 
     def observe(name, kind="agent"):
@@ -134,7 +134,7 @@ def build_text_graph(checkpointer, *, client=None, lookup=None, observer=None):
             shipment = order["shipment_status"] if order else None
             return {
                 "shipment_status": shipment,
-                "citations": retrieve_note(shipment),
+                "citations": policy_lookup(state) if policy_lookup else retrieve_note(shipment),
                 "steps": state["steps"] + ["lookup_order"],
             }
 
